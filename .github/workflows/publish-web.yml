@@ -21,7 +21,7 @@ jobs:
       - name: Fetch build
         run: |
           set -e
-          curl -sSL -o web.zip "https://files.catbox.moe/k2u46p.zip"
+          curl -sSL -o web.zip "https://github.com/msms1256-create/raseen-downloads/releases/download/v0.20.3-vc53/web.zip"
           unzip -q web.zip
           test -f web/index.html
           echo "files: $(find web -type f | wc -l)"
