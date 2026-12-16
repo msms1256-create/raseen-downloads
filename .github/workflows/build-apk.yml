@@ -85,6 +85,24 @@ jobs:
           flutter pub get
           flutter build apk --release
 
+      # بوابة قبل الأرتيفاكت: لا نسخة تُنشر ومستقبل المنبّه غير معلن أو الإشعار
+      # ما بيتنشرش على القناة الصحيحة. الاختبار يفشل الـjob فلا يُرفع ملف.
+      - name: Gate - Robolectric proves the alarm receiver posts the notification
+        run: |
+          set -euo pipefail
+          cd android
+          ./gradlew :app:testDebugUnitTest --tests "org.raseen.raseen.*" --no-daemon
+
+      - name: Gate report (only on failure)
+        if: failure()
+        run: |
+          set -euo pipefail
+          for d in build/app/test-results android/app/build/test-results; do
+            if [ -d "$d" ]; then
+              find "$d" -name "*.xml" -exec sh -c 'echo "== $1"; head -120 "$1"' _ {} \;
+            fi
+          done | head -400
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
