@@ -47,10 +47,20 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Flutter deps and android/local.properties
+      # gradlew وgradle-wrapper.jar مستثنيان من git في مشروع Flutter؛ الـtool
+      # يحقنهما عند البناء. هنا نأخذهما من نسخة الـSDK نفسها بلا بناء كامل.
+      - name: Flutter deps, gradle wrapper and android/local.properties
         run: |
           set -euo pipefail
           flutter pub get
+          WRAP="$FLUTTER_ROOT/bin/cache/artifacts/gradle_wrapper"
+          ls -l "$WRAP"
+          cp "$WRAP/gradlew" android/gradlew
+          JAR=$(find "$WRAP" -name "gradle-wrapper.jar" | head -1)
+          echo "wrapper jar: $JAR"
+          mkdir -p android/gradle/wrapper
+          cp "$JAR" android/gradle/wrapper/gradle-wrapper.jar
+          chmod +x android/gradlew
           printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_SDK_ROOT" > android/local.properties
           cat android/local.properties
 
