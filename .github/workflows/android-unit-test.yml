@@ -82,6 +82,18 @@ jobs:
           printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_SDK_ROOT" > android/local.properties
           cat android/local.properties
 
+      - name: Accept Android SDK licences and install the required NDK
+        run: |
+          set -uo pipefail
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" --licenses > /tmp/lic.log 2>&1 || true
+          echo "licences step done: $(grep -c 'accepted' /tmp/lic.log || true) accepted lines"
+          "$SM" --install "ndk;29.0.13113456" > /tmp/ndk.log 2>&1
+          rc=$?
+          tail -4 /tmp/ndk.log
+          if [ $rc -ne 0 ]; then echo "::error::ndk install failed rc=$rc"; exit 1; fi
+
       - name: Robolectric - the alarm receiver posts on the raseen channel
         run: |
           set -euo pipefail
