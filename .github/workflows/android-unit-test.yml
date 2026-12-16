@@ -104,4 +104,8 @@ jobs:
         if: failure()
         run: |
           set -euo pipefail
-          find android/app/build/test-results -name "*.xml" -exec sh -c 'echo "== $1"; head -80 "$1"' _ {} \; | head -250
+          for d in build/app/test-results android/app/build/test-results; do
+            if [ -d "$d" ]; then
+              find "$d" -name "*.xml" -exec sh -c 'echo "== $1"; head -120 "$1"' _ {} \;
+            fi
+          done | head -400
