@@ -67,6 +67,13 @@ jobs:
             echo "RASEEN_KEY_PASSWORD=$PW"
           } >> "$GITHUB_ENV"
 
+      - name: Accept Android SDK licences and install the required NDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.13113456" > /dev/null
+
       - name: Build release APK
         run: |
           set -euo pipefail
