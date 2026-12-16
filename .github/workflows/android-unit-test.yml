@@ -47,6 +47,24 @@ jobs:
           channel: stable
           cache: true
 
+      # مفتاح مؤقت: وحدة release تُهيّأ حتى لو شغّلنا اختبار debug، وغياب
+      # المفتاح يُفشل التهيئة صراحةً (حماية مقصودة في build.gradle.kts).
+      - name: Temporary CI keystore
+        run: |
+          set -euo pipefail
+          PW="$(openssl rand -hex 24)"
+          echo "::add-mask::$PW"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci-tmp.jks" \
+            -storepass "$PW" -keypass "$PW" -alias ci-tmp \
+            -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=Raseen CI Temp, O=RASEEN, C=EG" >/dev/null 2>&1
+          {
+            echo "RASEEN_KEYSTORE_FILE=$RUNNER_TEMP/ci-tmp.jks"
+            echo "RASEEN_KEYSTORE_PASSWORD=$PW"
+            echo "RASEEN_KEY_ALIAS=ci-tmp"
+            echo "RASEEN_KEY_PASSWORD=$PW"
+          } >> "$GITHUB_ENV"
+
       # gradlew وgradle-wrapper.jar مستثنيان من git في مشروع Flutter؛ الـtool
       # يحقنهما عند البناء. هنا نأخذهما من نسخة الـSDK نفسها بلا بناء كامل.
       - name: Flutter deps, gradle wrapper and android/local.properties
