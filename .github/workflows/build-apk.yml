@@ -1,0 +1,82 @@
+name: build-apk
+
+# تشغيل يدوي فقط: لا push ولا pull_request ولا schedule.
+# فمافيش أي طريق لتنفيذ هذا الـworkflow من fork أو من فرع خارجي.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "raseen-instinct ref (branch or SHA)"
+        required: true
+        default: "rc-0.20.9"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # كل action مثبّت على SHA كامل، لا وسوم متحركة.
+      - name: Checkout private source over SSH with a read-only deploy key
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: msms1256-create/raseen-instinct
+          ref: ${{ inputs.ref }}
+          ssh-key: ${{ secrets.RASEEN_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Guard - no key or credential left in the workspace
+        run: |
+          set -euo pipefail
+          if grep -rIl -e "PRIVATE KEY" -e "x-access-token" .git/ 2>/dev/null; then
+            echo "::error::credential material found under .git"; exit 1
+          fi
+          git remote set-url origin https://github.com/msms1256-create/raseen-instinct.git
+          echo "workspace clean"
+
+      - name: Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+
+      # مفتاح التوقيع الحقيقي مش موجود هنا أبدًا: مفتاح مؤقت يُولَّد في
+      # هذه الوظيفة فقط، ثم يُعاد توقيع الملف على جهاز الوكيل بالمفتاح الحقيقي.
+      - name: Temporary CI keystore
+        run: |
+          set -euo pipefail
+          PW="$(openssl rand -hex 24)"
+          echo "::add-mask::$PW"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci-tmp.jks" \
+            -storepass "$PW" -keypass "$PW" -alias ci-tmp \
+            -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=Raseen CI Temp, O=RASEEN, C=EG" >/dev/null 2>&1
+          {
+            echo "RASEEN_KEYSTORE_FILE=$RUNNER_TEMP/ci-tmp.jks"
+            echo "RASEEN_KEYSTORE_PASSWORD=$PW"
+            echo "RASEEN_KEY_ALIAS=ci-tmp"
+            echo "RASEEN_KEY_PASSWORD=$PW"
+          } >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: app-release
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 3
